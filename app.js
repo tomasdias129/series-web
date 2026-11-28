@@ -1,9 +1,11 @@
-const VERSAO_APP = 3;
+const VERSAO_APP = 4;
+import { abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js';
 // Séries que estou a ver — versão web (para o iPhone). Fala diretamente com o Supabase, com a tua conta:
 // a lista é a mesma do PC, do telemóvel e da extensão do Brave.
 const SUPABASE = 'https://flqfhxembcecucwqhuqt.supabase.co';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZscWZoeGVtYmNlY3Vjd3FodXF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyOTYwMTQsImV4cCI6MjA5NDg3MjAxNH0.yiAOPwL9iX01HeDCx_gqSXBpD8JGuqHaF3UphknfWs0';
 
+export { series, esc, supa, porVer, abrirDetalhes, aviso, lerEp, epTotal, progressoDe, aMeio, linkVer, abrirLink, desenhar, mudar, lerSessao, contagens, nomePlat };
 const $ = id => document.getElementById(id);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -348,6 +350,10 @@ function abrirCalendario() {
 function abrirMenu() {
   const s = lerSessao();
   abrirFolha(`<p class="suave">${esc(s && s.email)}</p>
+    <button class="menu-op" data-p="est">📊 Estatísticas</button>
+    <button class="menu-op" data-p="diario">📖 Diário</button>
+    <button class="menu-op" data-p="conq">🏆 Conquistas</button>
+    <button class="menu-op" data-p="ano">🎬 O teu ano em séries</button>
     <button class="menu-op" id="mAtualizar">↻ Atualizar a lista</button>
     <button class="menu-op" id="mSair" style="color:var(--vermelho)">Terminar sessão</button>
     <button class="menu-op" id="mApp">⟳ Atualizar a app</button>
@@ -357,6 +363,8 @@ function abrirMenu() {
     try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) { }
     location.replace(location.pathname + '?v=' + Date.now());
   };
+  const P = { est: abrirEstatisticas, diario: abrirDiario, conq: abrirConquistas, ano: () => abrirAno() };
+  $('folha').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { fecharFolha(); P[b.dataset.p](); });
   $('mAtualizar').onclick = () => { fecharFolha(); carregar(); aviso('A atualizar…'); };
   $('mSair').onclick = () => { localStorage.removeItem('sessao'); fecharFolha(); mostrarEntrar(); };
 }
