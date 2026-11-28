@@ -1,3 +1,4 @@
+const VERSAO_APP = 3;
 // Séries que estou a ver — versão web (para o iPhone). Fala diretamente com o Supabase, com a tua conta:
 // a lista é a mesma do PC, do telemóvel e da extensão do Brave.
 const SUPABASE = 'https://flqfhxembcecucwqhuqt.supabase.co';
@@ -349,7 +350,13 @@ function abrirMenu() {
   abrirFolha(`<p class="suave">${esc(s && s.email)}</p>
     <button class="menu-op" id="mAtualizar">↻ Atualizar a lista</button>
     <button class="menu-op" id="mSair" style="color:var(--vermelho)">Terminar sessão</button>
-    <p class="suave" style="font-size:12px;margin-top:14px">Para instalar: no Safari, Partilhar → «Adicionar ao ecrã principal».</p>`);
+    <button class="menu-op" id="mApp">⟳ Atualizar a app</button>
+    <p class="suave" style="font-size:12px;margin-top:14px">Versão ${VERSAO_APP}</p>`);
+  $('mApp').onclick = async () => {
+    aviso('A atualizar a app…');
+    try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) { }
+    location.replace(location.pathname + '?v=' + Date.now());
+  };
   $('mAtualizar').onclick = () => { fecharFolha(); carregar(); aviso('A atualizar…'); };
   $('mSair').onclick = () => { localStorage.removeItem('sessao'); fecharFolha(); mostrarEntrar(); };
 }
@@ -379,5 +386,5 @@ $('bMenu').onclick = abrirMenu;
 document.addEventListener('visibilitychange', () => { if (!document.hidden && lerSessao()) carregar(); });
 setInterval(() => { if (!document.hidden && lerSessao() && $('folha').hidden) carregar(); }, 60000);
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); })).catch(() => { });
 if (lerSessao()) mostrarApp(); else mostrarEntrar();
