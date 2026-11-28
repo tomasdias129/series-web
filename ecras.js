@@ -1,5 +1,5 @@
 // Ecrãs inteiros (abrem por cima da lista, com «‹» para voltar): os mesmos da app Android.
-import { series, esc, supa, porVer, abrirDetalhes, aviso } from './app.js?v=1795909604';
+import { series, esc, supa, porVer, abrirDetalhes, aviso } from './app.js?v=1795909842';
 
 const $ = id => document.getElementById(id);
 const PT = 'pt-PT';
@@ -299,4 +299,76 @@ export async function abrirDiario() {
   }
   $('pagCorpo').innerHTML = h;
   $('pagCorpo').querySelectorAll('[data-id]').forEach(e => e.onclick = () => abrirDetalhes(+e.dataset.id));
+}
+
+// ── Calendário semanal (igual ao Android) ──────────────────────────
+// Previsão com um episódio por semana a partir do próximo episódio guardado; os que já saíram e ainda não viste ficam «por ver».
+const MAX_SEMANAS_CAL = 80, MAX_ATRAS_CAL = 12, MAX_EM_ATRASO = 30;
+function epAtualNum(t) { const s = String(t || '').trim(); const m = s.match(/^T\d+E(\d+)$/i); const n = m ? m[1] : s; return /^\d+$/.test(n) ? +n : 0; }
+function projetar(s, agora) {
+  if (s.estado !== 'Em curso' || !(s.proximo_episodio_numero > 0) || !s.proximo_episodio_em) return [];
+  const prox = s.proximo_episodio_numero, base = Date.parse(s.proximo_episodio_em);
+  if (isNaN(base)) return [];
+  const atual = epAtualNum(s.episodio), sabe = atual > 0 && prox - 1 - atual <= MAX_EM_ATRASO;
+  const primeiro = sabe ? Math.max(atual + 1, prox - MAX_ATRAS_CAL, 1) : prox;
+  let ultimo = prox + MAX_SEMANAS_CAL;
+  if (s.total_episodios > 0) ultimo = Math.min(ultimo, s.total_episodios);
+  const r = [];
+  for (let e = primeiro; e <= ultimo; e++) {
+    const q = base + 7 * 864e5 * (e - prox), saiu = q <= agora;
+    r.push({ s, ep: e, quando: new Date(q), saiu, porVer: sabe && saiu });
+  }
+  return r;
+}
+const segunda = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+const mesmoDia = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+let semanaCal = null;
+export function abrirCalendario(inicio) {
+  const hoje = new Date(), agora = Date.now();
+  semanaCal = inicio || segunda(hoje);
+  const fim = new Date(semanaCal); fim.setDate(fim.getDate() + 7);
+  const eps = series.flatMap(s => projetar(s, agora)).filter(x => x.quando >= semanaCal && x.quando < fim).sort((a, b) => a.quando - b.quando || a.s.nome.localeCompare(b.s.nome));
+  const estaSemana = mesmoDia(semanaCal, segunda(hoje));
+  const ultimoDia = new Date(fim); ultimoDia.setDate(ultimoDia.getDate() - 1);
+  const fmt = d => d.toLocaleDateString(PT, { day: 'numeric', month: 'short' }).replace('.', '');
+  const nSer = new Set(eps.map(x => x.s.id)).size;
+  // por ver no total (todas as semanas)
+  let pvEps = 0; const pvSeries = new Set();
+  series.forEach(s => { const n = projetar(s, agora).filter(x => x.porVer).length; if (n) { pvEps += n; pvSeries.add(s.id); } });
+
+  let h = `<div class="cal-nav"><button class="ib" id="calAntes" aria-label="Semana anterior">‹</button>
+    <button class="cal-sem" id="calHoje"><b>${estaSemana ? 'Esta semana' : `${fmt(semanaCal)} – ${fmt(ultimoDia)}`}</b><span class="suave pequeno">${estaSemana ? `${fmt(semanaCal)} – ${fmt(ultimoDia)}` : 'toca para voltar a hoje'}</span></button>
+    <button class="ib" id="calDepois" aria-label="Semana seguinte">›</button></div>
+    <div class="tiles">${tile('Esta semana', `${eps.length} ${eps.length === 1 ? 'episódio' : 'episódios'} · ${nSeries(nSer)}`)}${tile('Por ver', pvEps ? `${pvEps} em ${nSeries(pvSeries.size)}` : 'Estás em dia ✓')}</div>`;
+  // fita dos 7 dias
+  h += '<div class="cal-dias">';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(semanaCal); d.setDate(d.getDate() + i);
+    const doDia = eps.filter(x => mesmoDia(x.quando, d));
+    h += `<button class="cal-d${mesmoDia(d, hoje) ? ' hoje' : ''}${doDia.length ? '' : ' vazio'}" data-dia="${i}"><span>${d.toLocaleDateString(PT, { weekday: 'short' }).replace('.', '').slice(0, 3)}</span><b>${d.getDate()}</b><i>${doDia.length ? '●'.repeat(Math.min(3, doDia.length)) : ''}</i></button>`;
+  }
+  h += '</div>';
+  // dia a dia
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(semanaCal); d.setDate(d.getDate() + i);
+    const doDia = eps.filter(x => mesmoDia(x.quando, d));
+    const eHoje = mesmoDia(d, hoje), passou = d < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+    h += `<div class="cal-dia-t${passou ? ' passou' : ''}" id="calDia${i}"><span>${maiuscula(d.toLocaleDateString(PT, { weekday: 'long' }))} <span class="suave">${d.getDate()}/${d.getMonth() + 1}</span></span>${eHoje ? '<span class="cal-hoje">HOJE</span>' : ''}</div>`;
+    if (!doDia.length) { h += '<div class="cal-vazio suave pequeno">Sem episódios</div>'; continue; }
+    h += doDia.map(x => `<button class="cal-cartao${x.porVer ? ' por-ver' : ''}${x.saiu && !x.porVer ? ' saiu' : ''}" data-id="${x.s.id}">
+      <span class="cal-capa" style="background-image:url('${esc(x.s.imagem_url || '')}')"></span>
+      <span class="cal-tx"><b>${esc(x.s.nome)}</b><span class="dourado">Ep. ${x.ep}</span>${x.porVer ? '<span class="cal-pv">● Por ver</span>' : ''}</span>
+      <span class="cal-hora">${x.quando.toLocaleTimeString(PT, { hour: '2-digit', minute: '2-digit' })}</span></button>`).join('');
+  }
+  h += `<p class="suave pequeno" style="margin-top:18px">Previsão com um episódio por semana, a partir do próximo episódio guardado pela app do PC. Horas de emissão do Japão, na tua hora. Os cartões com contorno verde já saíram e ainda não os viste.</p>`;
+  abrirPagina('Calendário', h, c => {
+    const mudar = dias => { const n = new Date(semanaCal); n.setDate(n.getDate() + dias); abrirCalendario(n); };
+    c.querySelector('#calAntes').onclick = () => mudar(-7);
+    c.querySelector('#calDepois').onclick = () => mudar(7);
+    c.querySelector('#calHoje').onclick = () => abrirCalendario();
+    c.querySelectorAll('[data-dia]').forEach(b => b.onclick = () => { const alvo = c.querySelector('#calDia' + b.dataset.dia); $('pagina').scrollTo({ top: alvo.offsetTop - 70, behavior: 'smooth' }); });
+    c.querySelectorAll('.cal-cartao').forEach(b => b.onclick = () => abrirDetalhes(+b.dataset.id));
+    // abre no dia de hoje
+    if (estaSemana && !inicio) { const alvo = c.querySelector('#calDia' + ((hoje.getDay() + 6) % 7)); if (alvo && alvo.offsetTop > 400) $('pagina').scrollTo(0, alvo.offsetTop - 70); }
+  });
 }

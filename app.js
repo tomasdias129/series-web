@@ -1,8 +1,8 @@
-const VERSAO_APP = 10;
-import { infoDestaque, detalhesRicos, idsMal } from './anilist.js?v=1795909604';
-import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js?v=1795909604';
-import { perguntar } from './anilist.js?v=1795909604';
-import { abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js?v=1795909604';
+const VERSAO_APP = 11;
+import { infoDestaque, detalhesRicos, idsMal } from './anilist.js?v=1795909842';
+import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js?v=1795909842';
+import { perguntar } from './anilist.js?v=1795909842';
+import { abrirCalendario as abrirCalendarioSemanal, abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js?v=1795909842';
 // Séries que estou a ver — versão web (para o iPhone). Fala diretamente com o Supabase, com a tua conta:
 // a lista é a mesma do PC, do telemóvel e da extensão do Brave.
 const SUPABASE = 'https://flqfhxembcecucwqhuqt.supabase.co';
@@ -561,7 +561,7 @@ $('fEntrar').onsubmit = async e => {
 $('q').oninput = () => { pesquisa = $('q').value; desenhar(); };
 $('bNova').onclick = () => abrirFormulario(null);
 $('bDef').onclick = () => abrirDefinicoes();
-const ATALHOS = { desc: abrirDescobrir, amigos: abrirAmigos, cal: abrirCalendario, est: abrirMenuEstatisticas };
+const ATALHOS = { desc: abrirDescobrir, amigos: abrirAmigos, cal: () => abrirCalendarioSemanal(), est: abrirMenuEstatisticas };
 document.querySelectorAll('[data-at]').forEach(b => b.onclick = () => ATALHOS[b.dataset.at]());
 
 // volta a ler quando voltas à app, e de minuto a minuto com ela aberta

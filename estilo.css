@@ -255,3 +255,29 @@ html { touch-action: pan-y pinch-zoom; -webkit-text-size-adjust: 100%; }
 .folha { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .fundo-folha { transition: opacity .2s; touch-action: none; }
 body.com-folha { overflow: hidden; }
+
+/* calendário semanal */
+.cal-nav { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
+.cal-nav .ib { font-size: 22px; flex: none; }
+.cal-sem { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; padding: 4px; }
+.cal-sem b { font-size: 17px; }
+.cal-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 12px 0 4px; }
+.cal-d { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 6px; border: 1px solid var(--linha); border-radius: 12px; background: var(--cartao); }
+.cal-d span { font-size: 11px; color: var(--suave); text-transform: capitalize; }
+.cal-d b { font-size: 17px; }
+.cal-d i { font-style: normal; font-size: 7px; letter-spacing: 1px; color: var(--dourado); min-height: 9px; }
+.cal-d.vazio b { color: var(--suave); }
+.cal-d.hoje { background: var(--dourado); border-color: transparent; }
+.cal-d.hoje span, .cal-d.hoje b, .cal-d.hoje i { color: #14141c; }
+.cal-dia-t { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 8px; font-weight: 800; font-size: 15px; }
+.cal-dia-t.passou { opacity: .6; }
+.cal-hoje { font-size: 11px; font-weight: 900; color: #14141c; background: var(--dourado); padding: 3px 8px; border-radius: 8px; letter-spacing: .05em; }
+.cal-vazio { padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--linha); }
+.cal-cartao { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 8px; margin-bottom: 8px; border: 1px solid var(--linha); border-radius: 14px; background: var(--cartao); }
+.cal-cartao.saiu { opacity: .55; }
+.cal-cartao.por-ver { border: 2px solid var(--verde); }
+.cal-capa { flex: none; width: 46px; aspect-ratio: 2/3; border-radius: 8px; background: var(--realce) center/cover; }
+.cal-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cal-tx b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-pv { font-size: 12px; font-weight: 700; color: #5fe39a; }
+.cal-hora { flex: none; font-weight: 800; font-size: 16px; }
