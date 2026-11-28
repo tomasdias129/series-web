@@ -1,11 +1,12 @@
-const VERSAO_APP = 4;
+const VERSAO_APP = 5;
+import { infoDestaque, detalhesRicos, idsMal } from './anilist.js';
 import { abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js';
 // Séries que estou a ver — versão web (para o iPhone). Fala diretamente com o Supabase, com a tua conta:
 // a lista é a mesma do PC, do telemóvel e da extensão do Brave.
 const SUPABASE = 'https://flqfhxembcecucwqhuqt.supabase.co';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZscWZoeGVtYmNlY3Vjd3FodXF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyOTYwMTQsImV4cCI6MjA5NDg3MjAxNH0.yiAOPwL9iX01HeDCx_gqSXBpD8JGuqHaF3UphknfWs0';
 
-export { series, esc, supa, porVer, abrirDetalhes, aviso, lerEp, epTotal, progressoDe, aMeio, linkVer, abrirLink, desenhar, mudar, lerSessao, contagens, nomePlat };
+export { carregar, abrirFolha, fecharFolha, corresponde, norm, diasEsquecida, series, esc, supa, porVer, abrirDetalhes, aviso, lerEp, epTotal, progressoDe, aMeio, linkVer, abrirLink, desenhar, mudar, lerSessao, contagens, nomePlat };
 const $ = id => document.getElementById(id);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -51,7 +52,7 @@ async function supa(caminho, opcoes = {}) {
 }
 
 // ── Estado ─────────────────────────────────────────────────────────
-let series = [], progresso = {}, aba = 'em', pesquisa = '';
+let series = [], progresso = {}, aba = 'em', pesquisa = '', destaqueInfo = {};
 const ABAS = [
   ['em', 'Em curso', s => s.estado === 'Em curso'],
   ['pv', 'Por ver', s => porVer(s) > 0],
@@ -169,6 +170,7 @@ async function carregar() {
     prog.forEach(p => { progresso[p.serie_id] = p; });
     await acertarComRegisto(prog);
     desenhar();
+    infoDestaque(series).then(i => { destaqueInfo = i; desenhar(); }).catch(() => { });
   } catch (e) {
     if (String(e.message).includes('sem sessão')) return;
     aviso('Sem ligação. Tenta outra vez daqui a pouco.');
@@ -196,7 +198,43 @@ async function acertarComRegisto(prog) {
 }
 
 // ── Desenhar ───────────────────────────────────────────────────────
-function norm(t) { return String(t || '').normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase(); }
+function norm(t) { return String(t || '').normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+// Pesquisa tolerante (igual ao PC/Android): sem acentos nem pontuação, palavras por outra ordem ou incompletas, um erro pequeno
+function distancia(a, b) {
+  const l = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { let ant = l[0]; l[0] = i; for (let j = 1; j <= b.length; j++) { const g = l[j]; l[j] = Math.min(l[j] + 1, l[j - 1] + 1, ant + (a[i - 1] === b[j - 1] ? 0 : 1)); ant = g; } }
+  return l[b.length];
+}
+function quaseIgual(q, w) {
+  if (q.length < 4) return false;
+  const lim = q.length >= 8 ? 2 : 1, alvo = w.length > q.length + lim ? w.slice(0, q.length + lim) : w;
+  return distancia(q, alvo) <= lim || (w.length > q.length && distancia(q, w.slice(0, q.length)) <= lim);
+}
+function corresponde(p, ...nomes) {
+  p = norm(p);
+  if (!p) return true;
+  const junto = p.replace(/ /g, ''), palavras = p.split(' ');
+  return nomes.some(nome => {
+    if (!nome) return false;
+    const n = norm(nome);
+    if (n.replace(/ /g, '').includes(junto)) return true;
+    const doNome = n.split(' ');
+    return palavras.every(q => doNome.some(w => w.startsWith(q) || quaseIgual(q, w)));
+  });
+}
+
+// Séries em curso paradas há semanas (igual ao PC): há quantos dias, ou 0
+function diasEsquecida(s, agora = Date.now()) {
+  if (s.estado !== 'Em curso' || !s.episodio_mudou_em) return 0;
+  const mudou = Date.parse(s.episodio_mudou_em);
+  if (isNaN(mudou)) return 0;
+  if (s.lembrar_depois_de && Date.parse(s.lembrar_depois_de) > agora) return 0;
+  const dias = Math.floor((agora - mudou) / 864e5), pv = porVer(s, agora);
+  const aSair = s.proximo_episodio_em && Date.parse(s.proximo_episodio_em) > agora;
+  if (pv > 0 && dias >= 21) return dias;
+  if (pv === 0 && !aSair && dias >= 42) return dias;
+  return 0;
+}
 
 function desenhar() {
   const q = norm(pesquisa);
@@ -211,7 +249,27 @@ function desenhar() {
   $('destaque').querySelectorAll('[data-ver]').forEach(b => b.onclick = e => { e.stopPropagation(); abrirLink(b.dataset.ver); });
   $('destaque').querySelectorAll('.dest').forEach(d => d.onclick = () => abrirDetalhes(+d.dataset.id));
 
-  const lista = series.filter(filtro).filter(s => !q || norm(s.nome).includes(q) || norm(s.nome_pesquisa).includes(q));
+  // esquecidas e «A seguir»: só sem pesquisa, nas abas «Em curso» e «Todas»
+  let extra = '';
+  if (!q && (aba === 'em' || aba === 'todas')) {
+    const esq = series.map(s => [s, diasEsquecida(s)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    if (esq.length) extra += `<div class="caixa esquecidas"><b>💤 Esqueceste-te destas?</b><div class="suave pequeno">Séries em curso paradas há semanas</div>` + esq.map(([s, d]) => {
+      const sem = Math.max(1, Math.floor(d / 7)), pv = porVer(s), link = linkVer(s);
+      return `<div class="esq"><div class="esq-nome" data-abrir="${s.id}">${esc(s.nome)}</div><div class="suave pequeno">Parada há ${sem} ${sem === 1 ? 'semana' : 'semanas'}${s.episodio ? ' · vais no ' + esc(epTotal(s)) : ''}${pv ? ` · ${pv} por ver` : ''}</div>
+        <div class="esq-bts">${link ? `<button class="b-verde" data-ver="${esc(link)}">Continuar</button>` : ''}<button data-largar="${s.id}">Largar</button><button data-tarde="${s.id}">Mais tarde</button></div></div>`;
+    }).join('') + '</div>';
+    const prox = series.filter(s => s.estado === 'Em curso' && s.proximo_episodio_numero > 0 && s.proximo_episodio_em && Date.parse(s.proximo_episodio_em) > Date.now())
+      .sort((a, b) => Date.parse(a.proximo_episodio_em) - Date.parse(b.proximo_episodio_em));
+    if (prox.length) extra += `<div class="tit-sec"><h3>A seguir</h3><span>próximos episódios</span></div><div class="a-seguir">` + prox.map(s =>
+      `<button class="seg" data-abrir="${s.id}"><span class="seg-capa" style="background-image:url('${esc(s.imagem_url || '')}')"></span><span class="seg-tx"><b>${esc(s.nome)}</b><span class="dourado">Ep. ${s.proximo_episodio_numero}</span><span class="suave pequeno">${esc(quandoSai(s.proximo_episodio_em))}</span></span></button>`).join('') + '</div>';
+  }
+  $('aSeguir').innerHTML = extra;
+  $('aSeguir').querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirDetalhes(+b.dataset.abrir));
+  $('aSeguir').querySelectorAll('[data-ver]').forEach(b => b.onclick = () => abrirLink(b.dataset.ver));
+  $('aSeguir').querySelectorAll('[data-largar]').forEach(b => b.onclick = () => { const s = series.find(x => x.id === +b.dataset.largar); if (s && confirm(`Largar «${s.nome}»?`)) { mudar(s, { estado: 'Largada' }); aviso('Largada'); } });
+  $('aSeguir').querySelectorAll('[data-tarde]').forEach(b => b.onclick = () => { const s = series.find(x => x.id === +b.dataset.tarde); if (s) { mudar(s, { lembrar_depois_de: new Date(Date.now() + 21 * 864e5).toISOString() }); aviso('Ok, pergunto daqui a 3 semanas'); } });
+
+  const lista = series.filter(filtro).filter(s => !q || corresponde(pesquisa, s.nome, s.nome_pesquisa));
   $('grelha').innerHTML = lista.map(cartao).join('');
   $('grelha').querySelectorAll('.cartao').forEach(c => c.onclick = () => abrirDetalhes(+c.dataset.id));
   $('vazio').hidden = lista.length > 0;
@@ -224,7 +282,8 @@ function cartaoDestaque(s) {
     : `<div class="meta">${s.episodio ? esc(epTotal(s)) + ' visto' : 'Ainda não começaste'}${pv ? ` · <b>${pv} por ver</b>` : ''}</div>`;
   const prox = s.proximo_episodio_em && Date.parse(s.proximo_episodio_em) > Date.now() ? `<div class="meta">⏰ Ep. ${s.proximo_episodio_numero} sai ${esc(quandoSai(s.proximo_episodio_em))}</div>` : '';
   const img = s.imagem_url ? `url('${esc(s.imagem_url)}')` : 'none';
-  return `<div class="dest" data-id="${s.id}"><div class="bg" style="background-image:${img}"></div><div class="poster" style="background-image:${img}"></div>
+  const ban = destaqueInfo[s.id] && destaqueInfo[s.id].banner;
+  return `<div class="dest" data-id="${s.id}"><div class="bg${ban ? ' banner' : ''}" style="background-image:${ban ? `url('${esc(ban)}')` : img}"></div><div class="poster" style="background-image:${img}"></div>
     <div class="tx"><span class="tag">${meio ? 'A MEIO DO EPISÓDIO' : pv ? 'CONTINUA A VER' : 'A VER AGORA'}</span><h2>${esc(s.nome)}</h2>${meta}${prox}
     <div class="bts">${link ? `<button class="ver" data-ver="${esc(link)}">▶ ${meio ? 'Continuar' : 'Ver'}</button>` : ''}<button class="det">Detalhes</button></div></div></div>`;
 }
@@ -234,7 +293,9 @@ function cartao(s) {
   const nota = parseInt(s.avaliacao) > 0 ? `<span class="nota">${esc(s.avaliacao)}</span>` : '';
   const img = s.imagem_url ? `<div class="img" style="background-image:url('${esc(s.imagem_url)}')"></div>` : `<div class="ini">${esc((s.nome || '?')[0].toUpperCase())}</div>`;
   const prog = aMeio(p) ? `<span class="prog"><i style="width:${Math.min(100, Math.round(p.segundos * 100 / p.duracao))}%"></i></span>` : `<span class="faixa" style="background:${COR[s.estado] || '#555'}"></span>`;
-  return `<button class="cartao" data-id="${s.id}">${img}<span class="grad"></span>${pv ? `<span class="pv">${pv} por ver</span>` : ''}${nota}<span class="nome">${esc(s.nome)}</span>${prog}</button>`;
+  const nova = s.nova_temporada && s.estado === 'Em curso';
+  const etiquetas = nova || pv ? `<span class="etqs">${nova ? '<span class="nova">NOVA</span>' : ''}${pv ? `<span class="pv">${pv} por ver</span>` : ''}</span>` : '';
+  return `<button class="cartao" data-id="${s.id}">${img}<span class="grad"></span>${etiquetas}${nota}<span class="nome">${esc(s.nome)}</span>${s.favorito ? '<span class="fav">★</span>' : ''}${prog}</button>`;
 }
 
 // ── Folha (detalhes, formulários) ──────────────────────────────────
@@ -254,7 +315,9 @@ function abrirDetalhes(id) {
   const pv = porVer(s), p = progressoDe(s), link = linkVer(s), plat = nomePlat(s);
   const prox = s.proximo_episodio_em && Date.parse(s.proximo_episodio_em) > Date.now() ? `<div class="proximo">⏰ Ep. ${s.proximo_episodio_numero} sai ${esc(quandoSai(s.proximo_episodio_em))}</div>` : '';
   const generos = (s.generos || '').split(',').map(g => g.trim()).filter(Boolean).slice(0, 4).map(g => `<span class="chip">${esc(g)}</span>`).join('');
+  if (s.nova_temporada) { s.nova_temporada = false; supa(`series?id=eq.${s.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ nova_temporada: false }) }).catch(() => { }); desenhar(); }
   abrirFolha(`
+    <div id="dBanner" class="det-banner" hidden></div>
     <div class="det-topo"><div class="poster" style="background-image:url('${esc(s.imagem_url || '')}')"></div>
       <div><h2>${esc(s.nome)}</h2><span class="chip" style="background:${COR[s.estado] || '#444'};color:#14141c">${esc(s.estado || '—')}</span>${s.favorito ? '<span class="chip">★ Favorita</span>' : ''}${pv ? `<span class="chip" style="background:var(--azul)">${pv} por ver</span>` : ''}<div>${generos}</div></div></div>
     <div class="linhas">
@@ -271,7 +334,9 @@ function abrirDetalhes(id) {
       <button class="a-sec" id="dFav">${s.favorito ? '★ Tirar dos favoritos' : '☆ Favorita'}</button>
       <button class="a-sec" id="dEditar">Editar</button>
       <button class="a-perigo" id="dRemover">Remover</button>
-    </div>`);
+    </div>
+    <div id="dRicos"></div>`);
+  if (idsMal(s).length) mostrarRicos(s);
   $('dMais').onclick = () => mudar(s, { episodio: epMais(s), ...(s.estado === 'Quero ver' || s.estado === 'Largada' ? { estado: 'Em curso' } : {}) }, true);
   $('dMenos').onclick = () => { const v = epMenos(s); mudar(s, { episodio: v }, true); };
   if ($('dVer')) $('dVer').onclick = () => abrirLink(link);
@@ -283,6 +348,56 @@ function abrirDetalhes(id) {
     try { await supa(`series?id=eq.${s.id}`, { method: 'DELETE' }); series = series.filter(x => x.id !== s.id); fecharFolha(); desenhar(); aviso('Removida'); }
     catch (e) { aviso('Não consegui remover.'); }
   };
+}
+
+// banner, nota do AniList, estúdio, temporadas, extras, personagens e parecidas (igual ao Android)
+async function mostrarRicos(s) {
+  const zona = $('dRicos');
+  zona.innerHTML = '<p class="suave pequeno centro">A carregar mais informação…</p>';
+  let r;
+  try { r = await detalhesRicos(s, series); } catch (e) { r = null; }
+  if (!$('dRicos') || $('dRicos') !== zona) return;   // fechaste ou abriste outra
+  if (!r) { zona.innerHTML = ''; return; }
+  if (r.banner) { const b = $('dBanner'); b.style.backgroundImage = `url('${r.banner.replace(/'/g, '%27')}')`; b.hidden = false; }
+  const MARCA = { vista: ['✓ Vista', 'm-vista'], 'a-ver': ['A ver', 'm-aver'], 'por-ver': ['Por ver', 'm-porver'] };
+  let h = '';
+  const info = [r.nota ? `★ ${r.nota}% no AniList` : '', r.estudio, (r.romaji && norm(r.romaji) !== norm(s.nome)) ? r.romaji : '', r.nativo].filter(Boolean);
+  if (info.length) h += `<p class="suave pequeno">${info.map(esc).join(' · ')}</p>`;
+  if (r.trailer) h += `<button class="a-sec pequeno-b" id="dTrailer">▶ Trailer</button>`;
+  if (r.temporadas.length > 1 || (r.temporadas.length === 1 && r.extras.length)) h += `<div class="sub-tit">Temporadas</div>` + r.temporadas.map(t => {
+    const mk = MARCA[t.marca];
+    return `<a class="temp" href="${esc(t.url)}" target="_blank" rel="noopener"><span><b>T${t.n}</b> ${esc(t.titulo)}<br><span class="suave pequeno">${t.ano || ''}${t.eps ? ` · ${t.eps} eps.` : ''}${t.epAtual ? ` · vais no ${t.epAtual}` : ''}</span></span>${mk ? `<span class="marca ${mk[1]}">${mk[0]}</span>` : ''}</a>`;
+  }).join('');
+  if (r.extras.length) h += `<div class="sub-tit">Filmes e especiais</div>` + r.extras.map(x => `<a class="temp" href="${esc(x.url)}" target="_blank" rel="noopener"><span>${esc(x.titulo)}<br><span class="suave pequeno">${esc(x.formato)}${x.ano ? ' · ' + x.ano : ''}</span></span></a>`).join('');
+  if (r.personagens.length) h += `<div class="sub-tit">Personagens</div><div class="fila">` + r.personagens.map(p => `<div class="pers"><span class="pers-img" style="background-image:url('${esc(p.imagem)}')"></span><span class="pequeno">${esc(p.nome)}</span></div>`).join('') + '</div>';
+  if (r.parecidas.length) h += `<div class="sub-tit">Se gostas desta</div><div class="fila">` + r.parecidas.map((p, i) => `<button class="par" data-par="${i}"><span class="par-img" style="background-image:url('${esc(p.imagem)}')">${p.tenho ? '<span class="tenho">Na lista</span>' : ''}</span><span class="pequeno">${esc(p.titulo)}</span>${p.nota ? `<span class="dourado pequeno">★ ${p.nota}%</span>` : ''}</button>`).join('') + '</div>';
+  zona.innerHTML = h;
+  if ($('dTrailer')) $('dTrailer').onclick = () => abrirLink(r.trailer);
+  zona.querySelectorAll('[data-par]').forEach(b => b.onclick = () => {
+    const p = r.parecidas[+b.dataset.par];
+    if (p.tenho) { const m = series.find(x => idsMal(x).includes(p.idMal) || norm(x.nome) === norm(p.titulo)); if (m) abrirDetalhes(m.id); else abrirLink(p.url); return; }
+    abrirSugestao(p);
+  });
+}
+
+// uma série do AniList que ainda não tens: ver e juntar ao «Quero ver»
+export function abrirSugestao(p) {
+  abrirFolha(`<div class="det-topo"><div class="poster" style="background-image:url('${esc(p.imagem || '')}')"></div><div><h2>${esc(p.titulo)}</h2>
+    <p class="suave pequeno">${[p.formato === 'MOVIE' ? 'Filme' : p.eps ? p.eps + ' episódios' : '', p.nota ? `★ ${p.nota}%` : ''].filter(Boolean).join(' · ')}</p>
+    <div>${(p.generos || '').split(',').filter(Boolean).slice(0, 4).map(g => `<span class="chip">${esc(g)}</span>`).join('')}</div></div></div>
+    ${p.sinopse ? `<p class="sinopse">${esc(p.sinopse)}</p>` : ''}
+    <div class="acoes"><button class="a-verde" id="sJuntar">＋ Juntar ao Quero ver</button>${p.url ? '<button class="a-sec" id="sAniList">Ver no AniList</button>' : ''}</div>`);
+  $('sJuntar').onclick = async () => {
+    try {
+      await supa('series', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
+        nome: p.titulo, estado: 'Quero ver', episodio: '', plataforma: '', user_id: lerSessao().user_id,
+        mal_id: p.idMal ? String(p.idMal) : null, imagem_url: p.imagem || null, sinopse: p.sinopse || null, generos: p.generos || null,
+        total_episodios: p.eps || null, mini_serie: p.formato === 'MOVIE' ? 'Filme' : p.eps && p.eps <= 12 ? 'Sim' : p.eps ? 'Não' : null
+      }) });
+      p.tenho = true; fecharFolha(); aviso(`✓ «${p.titulo}» está no Quero ver`); carregar();
+    } catch (e) { aviso('Não consegui juntar.'); }
+  };
+  if ($('sAniList')) $('sAniList').onclick = () => abrirLink(p.url);
 }
 
 async function mudar(s, campos, reabrir) {
