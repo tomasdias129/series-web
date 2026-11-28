@@ -1,5 +1,7 @@
-const VERSAO_APP = 5;
+const VERSAO_APP = 6;
 import { infoDestaque, detalhesRicos, idsMal } from './anilist.js';
+import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js';
+import { perguntar } from './anilist.js';
 import { abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js';
 // Séries que estou a ver — versão web (para o iPhone). Fala diretamente com o Supabase, com a tua conta:
 // a lista é a mesma do PC, do telemóvel e da extensão do Brave.
@@ -422,12 +424,33 @@ function abrirFormulario(s) {
   s = s || { nome: '', estado: 'Em curso', episodio: '', plataforma: '' };
   abrirFolha(`<h2>${nova ? 'Nova série' : 'Editar'}</h2>
     <form class="form" id="fSerie">
-      <label>Nome</label><input type="text" id="fNome" value="${esc(s.nome)}" required>
+      <label>Nome</label><input type="text" id="fNome" value="${esc(s.nome)}" required autocomplete="off"><div id="fSug" class="f-sug"></div>
       <label>Estado</label><select id="fEstado">${['Em curso', 'Quero ver', 'Terminada', 'Largada'].map(e => `<option${e === s.estado ? ' selected' : ''}>${e}</option>`).join('')}</select>
       <label>Episódio (último que viste: «12» ou «T2E5»)</label><input type="text" id="fEp" value="${esc(s.episodio || '')}" autocapitalize="characters">
       <label>Plataforma</label><select id="fPlat">${['', 'CrunchyRoll', 'Netflix', 'Stremio'].map(p => `<option value="${p}"${(p || '').toLowerCase() === (s.plataforma || '').toLowerCase() ? ' selected' : ''}>${p || '—'}</option>`).join('')}</select>
       <button class="prim" type="submit">${nova ? 'Adicionar' : 'Guardar'}</button>
     </form>`);
+  // ao escrever o nome de uma série nova: sugestões do AniList (escolher uma traz o poster, a sinopse e o resto)
+  let escolhida = null, tSug = null;
+  if (nova) $('fNome').oninput = () => {
+    escolhida = null; clearTimeout(tSug);
+    const q = $('fNome').value.trim();
+    if (q.length < 2) { $('fSug').innerHTML = ''; return; }
+    tSug = setTimeout(async () => {
+      let d; try { d = await perguntar(`query($q:String){Page(perPage:6){media(search:$q,type:ANIME,isAdult:false){idMal title{english romaji} coverImage{medium large} format episodes seasonYear genres description(asHtml:false) externalLinks{site}}}}`, { q }); } catch (e) { return; }
+      if ($('fNome').value.trim() !== q) return;
+      const lista = d.Page.media;
+      $('fSug').innerHTML = lista.map((m, i) => `<button type="button" class="f-op" data-i="${i}"><span class="f-capa" style="background-image:url('${esc(m.coverImage.medium || '')}')"></span><span><b>${esc(m.title.english || m.title.romaji)}</b><br><span class="suave pequeno">${[m.format === 'MOVIE' ? 'Filme' : m.format, m.episodes ? m.episodes + ' eps' : '', m.seasonYear || ''].filter(Boolean).join(' · ')}</span></span></button>`).join('');
+      $('fSug').querySelectorAll('.f-op').forEach(b => b.onclick = () => {
+        const m = lista[+b.dataset.i], sites = (m.externalLinks || []).map(x => x.site);
+        escolhida = { mal_id: m.idMal ? String(m.idMal) : null, imagem_url: m.coverImage.large || null, generos: (m.genres || []).join(',') || null, total_episodios: m.episodes || null,
+          sinopse: (m.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() || null, mini_serie: m.format === 'MOVIE' ? 'Filme' : m.episodes && m.episodes <= 12 ? 'Sim' : m.episodes ? 'Não' : null };
+        $('fNome').value = m.title.english || m.title.romaji;
+        if (!$('fPlat').value) $('fPlat').value = sites.includes('Crunchyroll') ? 'CrunchyRoll' : sites.includes('Netflix') ? 'Netflix' : '';
+        $('fSug').innerHTML = `<p class="dourado pequeno">✓ Com poster e informação do AniList</p>`;
+      });
+    }, 350);
+  };
   $('fSerie').onsubmit = async e => {
     e.preventDefault();
     const dados = { nome: $('fNome').value.trim(), estado: $('fEstado').value, episodio: $('fEp').value.trim().toUpperCase(), plataforma: $('fPlat').value };
@@ -435,8 +458,8 @@ function abrirFormulario(s) {
     if (dados.episodio && !lerEp(dados.episodio)) { aviso('O episódio é «12» ou «T2E5».'); return; }
     try {
       if (nova) {
-        await supa('series', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ ...dados, user_id: lerSessao().user_id }) });
-        aviso('✓ Adicionada (o PC vai buscar o poster e a informação)');
+        await supa('series', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ ...dados, ...(escolhida || {}), user_id: lerSessao().user_id }) });
+        aviso(escolhida ? '✓ Adicionada' : '✓ Adicionada (o PC vai buscar o poster e a informação)');
       } else {
         await supa(`series?id=eq.${s.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(dados) });
         aviso('✓ Guardado');
@@ -465,12 +488,14 @@ function abrirCalendario() {
 function abrirMenu() {
   const s = lerSessao();
   abrirFolha(`<p class="suave">${esc(s && s.email)}</p>
+    <button class="menu-op" data-p="desc">✨ Descobrir</button>
+    <button class="menu-op" data-p="amigos">👥 Amigos</button>
     <button class="menu-op" data-p="est">📊 Estatísticas</button>
     <button class="menu-op" data-p="diario">📖 Diário</button>
     <button class="menu-op" data-p="conq">🏆 Conquistas</button>
     <button class="menu-op" data-p="ano">🎬 O teu ano em séries</button>
+    <button class="menu-op" data-p="def">⚙️ Definições</button>
     <button class="menu-op" id="mAtualizar">↻ Atualizar a lista</button>
-    <button class="menu-op" id="mSair" style="color:var(--vermelho)">Terminar sessão</button>
     <button class="menu-op" id="mApp">⟳ Atualizar a app</button>
     <p class="suave" style="font-size:12px;margin-top:14px">Versão ${VERSAO_APP}</p>`);
   $('mApp').onclick = async () => {
@@ -478,10 +503,9 @@ function abrirMenu() {
     try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) { }
     location.replace(location.pathname + '?v=' + Date.now());
   };
-  const P = { est: abrirEstatisticas, diario: abrirDiario, conq: abrirConquistas, ano: () => abrirAno() };
+  const P = { desc: abrirDescobrir, amigos: abrirAmigos, def: abrirDefinicoes, est: abrirEstatisticas, diario: abrirDiario, conq: abrirConquistas, ano: () => abrirAno() };
   $('folha').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { fecharFolha(); P[b.dataset.p](); });
   $('mAtualizar').onclick = () => { fecharFolha(); carregar(); aviso('A atualizar…'); };
-  $('mSair').onclick = () => { localStorage.removeItem('sessao'); fecharFolha(); mostrarEntrar(); };
 }
 
 let tAviso = null;
@@ -510,4 +534,5 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && le
 setInterval(() => { if (!document.hidden && lerSessao() && $('folha').hidden) carregar(); }, 60000);
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); })).catch(() => { });
+aplicarTema();
 if (lerSessao()) mostrarApp(); else mostrarEntrar();
