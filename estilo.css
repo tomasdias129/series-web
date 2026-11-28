@@ -33,7 +33,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--roxo); }
 .topo { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: calc(10px + var(--seguro-topo)) 16px 8px; background: rgba(20,20,28,.92); backdrop-filter: blur(12px); }
 .topo h1 { font-size: 24px; margin: 0; }
 .bts-topo { display: flex; gap: 8px; }
-.ib { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--linha); background: var(--cartao); font-size: 18px; display: flex; align-items: center; justify-content: center; }
+.ib { color: var(--texto); width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--linha); background: var(--cartao); font-size: 18px; display: flex; align-items: center; justify-content: center; }
 .pesquisa { padding: 4px 16px 8px; }
 .abas { display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 12px; scrollbar-width: none; }
 .abas::-webkit-scrollbar { display: none; }
@@ -55,7 +55,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--roxo); }
 .dest .barra { height: 4px; border-radius: 2px; background: rgba(255,255,255,.2); margin-top: 6px; overflow: hidden; width: 80%; }
 .dest .barra i { display: block; height: 100%; background: var(--dourado); }
 .dest .bts { display: flex; gap: 8px; margin-top: 10px; }
-.dest .bts button { height: 34px; border-radius: 10px; border: 0; font-weight: 700; font-size: 13px; padding: 0 12px; }
+.dest .bts button { white-space: nowrap; height: 34px; border-radius: 10px; border: 0; font-weight: 700; font-size: 13px; padding: 0 12px; }
 .dest .ver { background: #fff; color: #14141c; }
 .dest .det { background: rgba(255,255,255,.18); color: #fff; }
 

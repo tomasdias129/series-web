@@ -223,7 +223,7 @@ function cartaoDestaque(s) {
   const img = s.imagem_url ? `url('${esc(s.imagem_url)}')` : 'none';
   return `<div class="dest" data-id="${s.id}"><div class="bg" style="background-image:${img}"></div><div class="poster" style="background-image:${img}"></div>
     <div class="tx"><span class="tag">${meio ? 'A MEIO DO EPISÓDIO' : pv ? 'CONTINUA A VER' : 'A VER AGORA'}</span><h2>${esc(s.nome)}</h2>${meta}${prox}
-    <div class="bts">${link ? `<button class="ver" data-ver="${esc(link)}">▶ Continuar${plat ? ' na ' + plat : ''}</button>` : ''}<button class="det">Detalhes</button></div></div></div>`;
+    <div class="bts">${link ? `<button class="ver" data-ver="${esc(link)}">▶ ${meio ? 'Continuar' : 'Ver'}</button>` : ''}<button class="det">Detalhes</button></div></div></div>`;
 }
 
 function cartao(s) {
