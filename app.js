@@ -1,4 +1,4 @@
-const VERSAO_APP = 6;
+const VERSAO_APP = 7;
 import { infoDestaque, detalhesRicos, idsMal } from './anilist.js';
 import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js';
 import { perguntar } from './anilist.js';
@@ -8,7 +8,7 @@ import { abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas
 const SUPABASE = 'https://flqfhxembcecucwqhuqt.supabase.co';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZscWZoeGVtYmNlY3Vjd3FodXF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyOTYwMTQsImV4cCI6MjA5NDg3MjAxNH0.yiAOPwL9iX01HeDCx_gqSXBpD8JGuqHaF3UphknfWs0';
 
-export { carregar, abrirFolha, fecharFolha, corresponde, norm, diasEsquecida, series, esc, supa, porVer, abrirDetalhes, aviso, lerEp, epTotal, progressoDe, aMeio, linkVer, abrirLink, desenhar, mudar, lerSessao, contagens, nomePlat };
+export { VERSAO_APP, carregar, abrirFolha, fecharFolha, corresponde, norm, diasEsquecida, series, esc, supa, porVer, abrirDetalhes, aviso, lerEp, epTotal, progressoDe, aMeio, linkVer, abrirLink, desenhar, mudar, lerSessao, contagens, nomePlat };
 const $ = id => document.getElementById(id);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -485,27 +485,20 @@ function abrirCalendario() {
   $('folha').querySelectorAll('.cal-ep').forEach(c => c.onclick = () => abrirDetalhes(+c.dataset.id));
 }
 
-function abrirMenu() {
-  const s = lerSessao();
-  abrirFolha(`<p class="suave">${esc(s && s.email)}</p>
-    <button class="menu-op" data-p="desc">✨ Descobrir</button>
-    <button class="menu-op" data-p="amigos">👥 Amigos</button>
-    <button class="menu-op" data-p="est">📊 Estatísticas</button>
-    <button class="menu-op" data-p="diario">📖 Diário</button>
-    <button class="menu-op" data-p="conq">🏆 Conquistas</button>
-    <button class="menu-op" data-p="ano">🎬 O teu ano em séries</button>
-    <button class="menu-op" data-p="def">⚙️ Definições</button>
-    <button class="menu-op" id="mAtualizar">↻ Atualizar a lista</button>
-    <button class="menu-op" id="mApp">⟳ Atualizar a app</button>
-    <p class="suave" style="font-size:12px;margin-top:14px">Versão ${VERSAO_APP}</p>`);
-  $('mApp').onclick = async () => {
-    aviso('A atualizar a app…');
-    try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) { }
-    location.replace(location.pathname + '?v=' + Date.now());
-  };
-  const P = { desc: abrirDescobrir, amigos: abrirAmigos, def: abrirDefinicoes, est: abrirEstatisticas, diario: abrirDiario, conq: abrirConquistas, ano: () => abrirAno() };
+// «Estatísticas» abre as quatro: Estatísticas, Diário, O teu ano e Conquistas (como no Android)
+function abrirMenuEstatisticas() {
+  abrirFolha(`<h2>Estatísticas</h2><div class="grelha-menu">
+    <button data-p="est"><span>📊</span><b>Estatísticas</b><small>Números, notas e géneros</small></button>
+    <button data-p="diario"><span>📖</span><b>Diário</b><small>O que viste dia a dia</small></button>
+    <button data-p="ano"><span>🎬</span><b>O teu ano</b><small>O resumo do ano</small></button>
+    <button data-p="conq"><span>🏆</span><b>Conquistas</b><small>As tuas medalhas</small></button></div>`);
+  const P = { est: abrirEstatisticas, diario: abrirDiario, conq: abrirConquistas, ano: () => abrirAno() };
   $('folha').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { fecharFolha(); P[b.dataset.p](); });
-  $('mAtualizar').onclick = () => { fecharFolha(); carregar(); aviso('A atualizar…'); };
+}
+export async function atualizarApp() {
+  aviso('A atualizar a app…');
+  try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) { }
+  location.replace(location.pathname + '?v=' + Date.now());
 }
 
 let tAviso = null;
@@ -526,8 +519,9 @@ $('fEntrar').onsubmit = async e => {
 };
 $('q').oninput = () => { pesquisa = $('q').value; desenhar(); };
 $('bNova').onclick = () => abrirFormulario(null);
-$('bCal').onclick = abrirCalendario;
-$('bMenu').onclick = abrirMenu;
+$('bDef').onclick = () => abrirDefinicoes();
+const ATALHOS = { desc: abrirDescobrir, amigos: abrirAmigos, cal: abrirCalendario, est: abrirMenuEstatisticas };
+document.querySelectorAll('[data-at]').forEach(b => b.onclick = () => ATALHOS[b.dataset.at]());
 
 // volta a ler quando voltas à app, e de minuto a minuto com ela aberta
 document.addEventListener('visibilitychange', () => { if (!document.hidden && lerSessao()) carregar(); });

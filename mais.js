@@ -1,5 +1,5 @@
 // Descobrir (Para ti, Temporada, Não sei), Amigos, Importar do AniList e Definições — iguais à app Android.
-import { series, esc, supa, aviso, lerSessao, carregar, abrirDetalhes, mudar, abrirLink, corresponde, norm } from './app.js';
+import { series, esc, supa, aviso, lerSessao, carregar, abrirDetalhes, mudar, abrirLink, corresponde, norm, atualizarApp, VERSAO_APP } from './app.js';
 import { abrirPagina, fecharPagina } from './ecras.js';
 import { perguntar, idsMal } from './anilist.js';
 
@@ -387,9 +387,13 @@ export function abrirDefinicoes() {
   const tema = localStorage.getItem('tema') || 'escuro';
   abrirPagina('Definições', `<div class="sub-tit">Tema</div><div class="pilulas">${[['escuro', 'Escuro'], ['claro', 'Claro'], ['sistema', 'Igual ao iPhone']].map(([k, t]) => `<button class="pil${tema === k ? ' on' : ''}" data-tema="${k}">${t}</button>`).join('')}</div>
     <div class="sub-tit">Conta</div><div class="caixa"><span class="suave pequeno">Entraste como</span><br><b>${esc(s && s.email)}</b></div>
+    <button class="menu-op" id="dAtualizarLista">↻ Atualizar a lista</button>
     <button class="menu-op" id="dImportar">⬇ Importar do AniList</button>
     <button class="menu-op" id="dSair">Terminar sessão</button>
-    <button class="menu-op" id="dApagar" style="color:var(--vermelho)">Apagar a minha conta</button>`);
+    <button class="menu-op" id="dApagar" style="color:var(--vermelho)">Apagar a minha conta</button>
+    <div class="sub-tit">App</div><button class="menu-op" id="dApp">⟳ Atualizar a app</button><p class="suave pequeno">Versão ${VERSAO_APP}</p>`);
+  $('dApp').onclick = () => atualizarApp();
+  $('dAtualizarLista').onclick = () => { carregar(); aviso('A atualizar…'); };
   juntar('[data-tema]', 'onclick', b => { localStorage.setItem('tema', b.dataset.tema); aplicarTema(); abrirDefinicoes(); });
   $('dImportar').onclick = () => abrirImportar();
   $('dSair').onclick = () => { localStorage.removeItem('sessao'); location.reload(); };
