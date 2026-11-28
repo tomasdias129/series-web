@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icones/180.png">
 <link rel="icon" href="icones/192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="estilo.css?v=1795909049">
 </head>
 <body>
 
@@ -65,6 +65,25 @@
 <div id="folha" class="folha" hidden></div>
 <div id="aviso" class="aviso"></div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=1795909049"></script>
+<script>
+// rede de segurança: se a app não arrancar em 6 s (ficheiros misturados durante uma atualização), mostra um botão para recarregar tudo
+setTimeout(function () {
+  if (window.__arrancou) return;
+  var d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:#14141c;color:#f1f1f6;font:16px -apple-system,system-ui,sans-serif;text-align:center;z-index:99';
+  d.innerHTML = '<div style="font-size:40px">📺</div><b>A app não arrancou</b><span style="color:#8b8ba3">Costuma acontecer a meio de uma atualização.</span><button style="height:46px;padding:0 22px;border:0;border-radius:12px;background:#8b7cff;color:#fff;font:700 16px system-ui">Recarregar</button>';
+  d.querySelector('button').onclick = function () {
+    var feito = function () { location.replace(location.pathname + '?r=' + Date.now()); };
+    try {
+      Promise.all([
+        navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }) : 0,
+        window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : 0
+      ]).then(feito, feito);
+    } catch (e) { feito(); }
+  };
+  document.body.appendChild(d);
+}, 6000);
+</script>
 </body>
 </html>

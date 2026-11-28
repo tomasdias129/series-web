@@ -1,8 +1,8 @@
-const VERSAO_APP = 7;
-import { infoDestaque, detalhesRicos, idsMal } from './anilist.js';
-import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js';
-import { perguntar } from './anilist.js';
-import { abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js';
+const VERSAO_APP = 8;
+import { infoDestaque, detalhesRicos, idsMal } from './anilist.js?v=1795909049';
+import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js?v=1795909049';
+import { perguntar } from './anilist.js?v=1795909049';
+import { abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js?v=1795909049';
 // Séries que estou a ver — versão web (para o iPhone). Fala diretamente com o Supabase, com a tua conta:
 // a lista é a mesma do PC, do telemóvel e da extensão do Brave.
 const SUPABASE = 'https://flqfhxembcecucwqhuqt.supabase.co';
@@ -529,4 +529,5 @@ setInterval(() => { if (!document.hidden && lerSessao() && $('folha').hidden) ca
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); })).catch(() => { });
 aplicarTema();
+window.__arrancou = true;
 if (lerSessao()) mostrarApp(); else mostrarEntrar();

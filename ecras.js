@@ -1,5 +1,5 @@
 // Ecrãs inteiros (abrem por cima da lista, com «‹» para voltar): os mesmos da app Android.
-import { series, esc, supa, porVer, abrirDetalhes, aviso } from './app.js';
+import { series, esc, supa, porVer, abrirDetalhes, aviso } from './app.js?v=1795909049';
 
 const $ = id => document.getElementById(id);
 const PT = 'pt-PT';

@@ -1,5 +1,5 @@
 // Guarda a «casca» da app para abrir depressa (e sem rede mostra a última versão); os dados vêm sempre do Supabase.
-const VERSAO = 'series-web-7';
+const VERSAO = 'series-web-1795909049';
 const FICHEIROS = ['./', './index.html', './estilo.css', './app.js', './ecras.js', './anilist.js', './mais.js', './manifest.webmanifest', './icones/180.png', './icones/192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(FICHEIROS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
