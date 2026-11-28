@@ -1,8 +1,8 @@
-const VERSAO_APP = 9;
-import { infoDestaque, detalhesRicos, idsMal } from './anilist.js?v=1795909370';
-import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js?v=1795909370';
-import { perguntar } from './anilist.js?v=1795909370';
-import { abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js?v=1795909370';
+const VERSAO_APP = 10;
+import { infoDestaque, detalhesRicos, idsMal } from './anilist.js?v=1795909604';
+import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js?v=1795909604';
+import { perguntar } from './anilist.js?v=1795909604';
+import { abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js?v=1795909604';
 // Séries que estou a ver — versão web (para o iPhone). Fala diretamente com o Supabase, com a tua conta:
 // a lista é a mesma do PC, do telemóvel e da extensão do Brave.
 const SUPABASE = 'https://flqfhxembcecucwqhuqt.supabase.co';
@@ -302,12 +302,53 @@ function cartao(s) {
 
 // ── Folha (detalhes, formulários) ──────────────────────────────────
 function abrirFolha(html) {
-  $('folha').innerHTML = '<div class="puxador"></div>' + html;
-  $('folha').hidden = false; $('fundoFolha').hidden = false;
-  $('folha').scrollTop = 0;
+  const f = $('folha');
+  f.innerHTML = '<div class="puxador-zona"><div class="puxador"></div></div>' + html;
+  f.style.transform = ''; f.style.transition = '';
+  f.hidden = false; $('fundoFolha').hidden = false; $('fundoFolha').style.opacity = '';
+  f.scrollTop = 0;
+  document.body.classList.add('com-folha');
 }
-function fecharFolha() { $('folha').hidden = true; $('fundoFolha').hidden = true; }
+function fecharFolha() {
+  $('folha').hidden = true; $('fundoFolha').hidden = true;
+  document.body.classList.remove('com-folha');
+}
 $('fundoFolha').onclick = fecharFolha;
+// a lista de trás não mexe enquanto a folha está aberta
+$('fundoFolha').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+// puxar para baixo para fechar: pela barrinha, ou por qualquer sítio quando a folha está no topo
+(() => {
+  const f = $('folha');
+  let y0 = null, dy = 0, peloPuxador = false, aArrastar = false;
+  f.addEventListener('touchstart', e => {
+    y0 = e.touches[0].clientY; dy = 0; aArrastar = false;
+    peloPuxador = !!e.target.closest('.puxador-zona');
+  }, { passive: true });
+  f.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    dy = e.touches[0].clientY - y0;
+    if (!aArrastar && dy > 6 && (peloPuxador || f.scrollTop <= 0)) aArrastar = true;
+    if (aArrastar) {
+      e.preventDefault();
+      const d = Math.max(0, dy);
+      f.style.transition = 'none';
+      f.style.transform = `translateY(${d}px)`;
+      $('fundoFolha').style.opacity = String(Math.max(0.2, 1 - d / 400));
+    } else if (f.scrollTop <= 0 && dy > 0) e.preventDefault();   // no topo, puxar para baixo não passa para trás
+  }, { passive: false });
+  const largar = () => {
+    if (y0 == null) return;
+    if (aArrastar) {
+      f.style.transition = 'transform .2s ease-out';
+      if (dy > 110) { f.style.transform = 'translateY(100%)'; setTimeout(fecharFolha, 180); }
+      else { f.style.transform = ''; $('fundoFolha').style.opacity = ''; }
+    }
+    y0 = null; aArrastar = false;
+  };
+  f.addEventListener('touchend', largar);
+  f.addEventListener('touchcancel', largar);
+})();
 
 function abrirLink(url) { window.open(url, '_blank', 'noopener'); }
 

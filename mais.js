@@ -1,7 +1,7 @@
 // Descobrir (Para ti, Temporada, Não sei), Amigos, Importar do AniList e Definições — iguais à app Android.
-import { series, esc, supa, aviso, lerSessao, carregar, abrirDetalhes, mudar, abrirLink, corresponde, norm, atualizarApp, VERSAO_APP } from './app.js?v=1795909370';
-import { abrirPagina, fecharPagina } from './ecras.js?v=1795909370';
-import { perguntar, idsMal } from './anilist.js?v=1795909370';
+import { series, esc, supa, aviso, lerSessao, carregar, abrirDetalhes, mudar, abrirLink, corresponde, norm, atualizarApp, VERSAO_APP } from './app.js?v=1795909604';
+import { abrirPagina, fecharPagina } from './ecras.js?v=1795909604';
+import { perguntar, idsMal } from './anilist.js?v=1795909604';
 
 const $ = id => document.getElementById(id);
 const corpo = () => $('pagCorpo');
