@@ -1,14 +1,14 @@
-const VERSAO_APP = 11;
-import { infoDestaque, detalhesRicos, idsMal } from './anilist.js?v=1795909842';
-import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js?v=1795909842';
-import { perguntar } from './anilist.js?v=1795909842';
-import { abrirCalendario as abrirCalendarioSemanal, abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js?v=1795909842';
+const VERSAO_APP = 12;
+import { infoDestaque, detalhesRicos, idsMal } from './anilist.js?v=1795910405';
+import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js?v=1795910405';
+import { perguntar } from './anilist.js?v=1795910405';
+import { abrirCalendario as abrirCalendarioSemanal, abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js?v=1795910405';
 // Séries que estou a ver — versão web (para o iPhone). Fala diretamente com o Supabase, com a tua conta:
 // a lista é a mesma do PC, do telemóvel e da extensão do Brave.
 const SUPABASE = 'https://flqfhxembcecucwqhuqt.supabase.co';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZscWZoeGVtYmNlY3Vjd3FodXF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyOTYwMTQsImV4cCI6MjA5NDg3MjAxNH0.yiAOPwL9iX01HeDCx_gqSXBpD8JGuqHaF3UphknfWs0';
 
-export { VERSAO_APP, carregar, abrirFolha, fecharFolha, corresponde, norm, diasEsquecida, series, esc, supa, porVer, abrirDetalhes, aviso, lerEp, epTotal, progressoDe, aMeio, linkVer, abrirLink, desenhar, mudar, lerSessao, contagens, nomePlat };
+export { token, SUPABASE, ANON, VERSAO_APP, carregar, abrirFolha, fecharFolha, corresponde, norm, diasEsquecida, series, esc, supa, porVer, abrirDetalhes, aviso, lerEp, epTotal, progressoDe, aMeio, linkVer, abrirLink, desenhar, mudar, lerSessao, contagens, nomePlat };
 const $ = id => document.getElementById(id);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

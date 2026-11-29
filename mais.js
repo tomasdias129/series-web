@@ -1,7 +1,7 @@
 // Descobrir (Para ti, Temporada, Não sei), Amigos, Importar do AniList e Definições — iguais à app Android.
-import { series, esc, supa, aviso, lerSessao, carregar, abrirDetalhes, mudar, abrirLink, corresponde, norm, atualizarApp, VERSAO_APP } from './app.js?v=1795909842';
-import { abrirPagina, fecharPagina } from './ecras.js?v=1795909842';
-import { perguntar, idsMal } from './anilist.js?v=1795909842';
+import { series, esc, supa, aviso, lerSessao, carregar, abrirDetalhes, mudar, abrirLink, corresponde, norm, atualizarApp, VERSAO_APP, token, SUPABASE, ANON } from './app.js?v=1795910405';
+import { abrirPagina, fecharPagina } from './ecras.js?v=1795910405';
+import { perguntar, idsMal } from './anilist.js?v=1795910405';
 
 const $ = id => document.getElementById(id);
 const corpo = () => $('pagCorpo');
@@ -386,6 +386,7 @@ export function abrirDefinicoes() {
   const s = lerSessao();
   const tema = localStorage.getItem('tema') || 'escuro';
   abrirPagina('Definições', `<div class="sub-tit">Tema</div><div class="pilulas">${[['escuro', 'Escuro'], ['claro', 'Claro'], ['sistema', 'Igual ao iPhone']].map(([k, t]) => `<button class="pil${tema === k ? ' on' : ''}" data-tema="${k}">${t}</button>`).join('')}</div>
+    <div class="sub-tit">Notificações</div><div id="dNotif" class="caixa"><span class="suave pequeno">A verificar…</span></div>
     <div class="sub-tit">Conta</div><div class="caixa"><span class="suave pequeno">Entraste como</span><br><b>${esc(s && s.email)}</b></div>
     <button class="menu-op" id="dAtualizarLista">↻ Atualizar a lista</button>
     <button class="menu-op" id="dImportar">⬇ Importar do AniList</button>
@@ -393,6 +394,7 @@ export function abrirDefinicoes() {
     <button class="menu-op" id="dApagar" style="color:var(--vermelho)">Apagar a minha conta</button>
     <div class="sub-tit">App</div><button class="menu-op" id="dApp">⟳ Atualizar a app</button><p class="suave pequeno">Versão ${VERSAO_APP}</p>`);
   $('dApp').onclick = () => atualizarApp();
+  desenharNotificacoes();
   $('dAtualizarLista').onclick = () => { carregar(); aviso('A atualizar…'); };
   juntar('[data-tema]', 'onclick', b => { localStorage.setItem('tema', b.dataset.tema); aplicarTema(); abrirDefinicoes(); });
   $('dImportar').onclick = () => abrirImportar();
@@ -411,3 +413,81 @@ export function aplicarTema() {
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = claro ? '#f4f4f8' : '#14141c';
 }
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', aplicarTema);
+
+// ── Notificações push (iPhone: só com a app instalada no ecrã principal, iOS 16.4 ou mais recente) ──
+const URL_AVISOS = () => `${SUPABASE}/functions/v1/avisos-push`;
+const TIPOS_AVISO = [['avisos_episodios', '📺 Episódios novos'], ['avisos_estreias', '📅 Estreias de temporadas e filmes'], ['avisos_amigos', '👥 Amigos e recomendações'], ['avisos_esquecidas', '💤 Séries esquecidas (uma vez por semana)']];
+function chaveParaBytes(b64) {
+  const p = '='.repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(s, c => c.charCodeAt(0));
+}
+async function inscricaoAtual() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function desenharNotificacoes() {
+  const z = $('dNotif'); if (!z) return;
+  const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!('PushManager' in window) || !('Notification' in window)) {
+    z.innerHTML = instalada ? '<p class="suave pequeno">Este iPhone não suporta notificações de apps web. Atualiza o iOS (16.4 ou mais recente).</p>'
+      : '<p class="suave pequeno">Para receberes notificações, abre a app pelo ícone do ecrã principal (no Safari: Partilhar → Adicionar ao ecrã principal).</p>';
+    return;
+  }
+  let sub = null; try { sub = await inscricaoAtual(); } catch (e) { }
+  const ligadas = sub && Notification.permission === 'granted';
+  let def = {};
+  try { def = (await supa(`definicoes?select=${TIPOS_AVISO.map(t => t[0]).join(',')}&user_id=eq.${lerSessao().user_id}`))[0] || {}; } catch (e) { }
+  if (!ligadas) {
+    z.innerHTML = Notification.permission === 'denied'
+      ? '<p class="suave pequeno">As notificações estão bloqueadas para esta app. Liga-as em Definições do iPhone → Notificações → Séries.</p>'
+      : '<p class="pequeno">Recebe um aviso quando sai um episódio novo das séries que estás a ver, quando estreia uma temporada e quando um amigo te recomenda algo.</p><button class="prim" id="nAtivar" style="width:100%">🔔 Ativar notificações</button>';
+    if ($('nAtivar')) $('nAtivar').onclick = ativarNotificacoes;
+    return;
+  }
+  z.innerHTML = `<p class="pequeno"><b>✓ Notificações ligadas neste iPhone</b></p>` +
+    TIPOS_AVISO.map(([k, t]) => `<label class="interruptor"><span>${t}</span><input type="checkbox" data-av="${k}"${def[k] === false ? '' : ' checked'}><i></i></label>`).join('') +
+    `<div class="acoes"><button class="a-sec pequeno-b" id="nTeste">Enviar um teste</button><button class="a-sec pequeno-b" id="nDesligar">Desligar</button></div>`;
+  z.querySelectorAll('[data-av]').forEach(c => c.onchange = async () => {
+    try {
+      await supa('definicoes?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: lerSessao().user_id, [c.dataset.av]: c.checked }) });
+      aviso('✓ Guardado');
+    } catch (e) { c.checked = !c.checked; aviso('Não consegui guardar.'); }
+  });
+  $('nTeste').onclick = testarNotificacao;
+  $('nDesligar').onclick = async () => {
+    try {
+      const s = await inscricaoAtual();
+      if (s) { await supa(`push_inscricoes?endpoint=eq.${encodeURIComponent(s.endpoint)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => { }); await s.unsubscribe(); }
+      aviso('Notificações desligadas neste iPhone');
+    } catch (e) { aviso('Não consegui desligar.'); }
+    desenharNotificacoes();
+  };
+}
+async function ativarNotificacoes() {
+  const b = $('nAtivar'); if (b) { b.disabled = true; b.textContent = 'A ativar…'; }
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { aviso('Sem autorização, não dá para enviar notificações.'); desenharNotificacoes(); return; }
+    const { chave } = await (await fetch(URL_AVISOS())).json();
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(chave) });
+    const j = sub.toJSON();
+    await supa('push_inscricoes?on_conflict=endpoint', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, aparelho: /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : 'outro' }) });
+    aviso('✓ Notificações ligadas!');
+    await desenharNotificacoes();
+    testarNotificacao();
+  } catch (e) {
+    console.error(e);
+    aviso('Não consegui ligar as notificações. Tenta outra vez.', 4000);
+    desenharNotificacoes();
+  }
+}
+async function testarNotificacao() {
+  try {
+    const r = await fetch(URL_AVISOS(), { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' }, body: '{"teste":true}' });
+    aviso(r.ok ? 'Enviei uma notificação de teste 🔔' : 'O teste falhou. Desliga e liga outra vez.', 3500);
+  } catch (e) { aviso('O teste falhou. Vê a ligação.'); }
+}
