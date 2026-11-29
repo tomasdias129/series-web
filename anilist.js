@@ -5,7 +5,9 @@ const TV = ['TV', 'TV_SHORT', 'ONA'];
 export async function perguntar(query, variables) {
   const r = await fetch(URL_ANILIST, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables }) });
   if (!r.ok) throw new Error('AniList ' + r.status);
-  return (await r.json()).data;
+  const j = await r.json();
+  if (!j.data) throw new Error('AniList sem dados');   // erro do AniList (ex.: utilizador que não existe)
+  return j.data;
 }
 export const idsMal = s => (s.mal_id || '').split(',').map(x => parseInt(x.trim())).filter(x => x > 0);
 const inicioDe = d => (d && d.year || 9999) * 10000 + (d && d.month || 12) * 100 + (d && d.day || 31);
@@ -49,7 +51,8 @@ export async function infoDestaque(series) {
 const cacheRicos = {};
 const norm = t => String(t || '').normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 export async function detalhesRicos(serie, minhas) {
-  if (cacheRicos[serie.id]) return cacheRicos[serie.id];
+  const chaveCache = `${serie.id}|${serie.episodio}|${serie.estado}`;
+  if (cacheRicos[chaveCache]) return cacheRicos[chaveCache];
   const ids = [...new Set(idsMal(serie))];
   if (!ids.length) return null;
   const d1 = await perguntar(`query($ids:[Int]){Page(perPage:50){media(idMal_in:$ids,type:ANIME){idMal title{english romaji native} format episodes startDate{year month day} siteUrl bannerImage}}}`, { ids });
@@ -90,6 +93,6 @@ export async function detalhesRicos(serie, minhas) {
       eps: x.episodes, formato: x.format, generos: (x.genres || []).join(','), sinopse: (x.description || '').replace(/<[^>]+>/g, '').trim()
     })).slice(0, 6) : []
   };
-  cacheRicos[serie.id] = r;
+  cacheRicos[chaveCache] = r;
   return r;
 }

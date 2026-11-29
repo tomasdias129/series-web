@@ -1,5 +1,5 @@
 // Ecrãs inteiros (abrem por cima da lista, com «‹» para voltar): os mesmos da app Android.
-import { series, esc, supa, porVer, abrirDetalhes, aviso } from './app.js?v=1795910405';
+import { series, esc, supa, porVer, abrirDetalhes, aviso } from './app.js?v=1795911771';
 
 const $ = id => document.getElementById(id);
 const PT = 'pt-PT';
@@ -86,7 +86,7 @@ export function abrirEstatisticas() {
       return { s, ordem, txt };
     }).sort((x, y) => x.ordem - y.ordem || x.s.nome.localeCompare(y.s.nome));
   h += tituloSec('📅 Próximas estreias');
-  h += estreias.length ? `<div class="caixa">${estreias.map(e => `<div class="linha-lista" data-id="${e.s.id}"><span><b>${esc(e.s.proxima_estreia_titulo || e.s.nome)}</b><br><span class="suave">${esc(e.s.proxima_estreia_tipo === 'SEQUEL' ? 'Nova temporada' : e.s.proxima_estreia_tipo || '')}</span></span><span class="dourado direita">${esc(e.txt)}</span></div>`).join('')}</div>`
+  h += estreias.length ? `<div class="caixa">${estreias.map(e => `<div class="linha-lista" data-id="${e.s.id}"><span><b>${esc(e.s.proxima_estreia_titulo || e.s.nome)}</b><br><span class="suave">${esc({ temporada: 'Nova temporada', filme: 'Filme' }[e.s.proxima_estreia_tipo] || e.s.proxima_estreia_tipo || '')}</span></span><span class="dourado direita">${esc(e.txt)}</span></div>`).join('')}</div>`
     : '<p class="suave">Ainda não há estreias guardadas. São atualizadas pela app do PC.</p>';
 
   // top, notas
@@ -309,7 +309,10 @@ function projetar(s, agora) {
   if (s.estado !== 'Em curso' || !(s.proximo_episodio_numero > 0) || !s.proximo_episodio_em) return [];
   const prox = s.proximo_episodio_numero, base = Date.parse(s.proximo_episodio_em);
   if (isNaN(base)) return [];
-  const atual = epAtualNum(s.episodio), sabe = atual > 0 && prox - 1 - atual <= MAX_EM_ATRASO;
+  const atual = epAtualNum(s.episodio);
+  const m = String(s.episodio || '').match(/^T(\d+)E/i), nTemps = (s.episodios_temporadas || '').split(',').filter(x => x.trim()).length;
+  const temporadaAntiga = m && nTemps > 1 && +m[1] < nTemps;   // ex.: vais na T1 e está a sair a T2
+  const sabe = atual > 0 && !temporadaAntiga && prox - 1 - atual <= MAX_EM_ATRASO;
   const primeiro = sabe ? Math.max(atual + 1, prox - MAX_ATRAS_CAL, 1) : prox;
   let ultimo = prox + MAX_SEMANAS_CAL;
   if (s.total_episodios > 0) ultimo = Math.min(ultimo, s.total_episodios);

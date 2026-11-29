@@ -1,8 +1,8 @@
-const VERSAO_APP = 12;
-import { infoDestaque, detalhesRicos, idsMal } from './anilist.js?v=1795910405';
-import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js?v=1795910405';
-import { perguntar } from './anilist.js?v=1795910405';
-import { abrirCalendario as abrirCalendarioSemanal, abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js?v=1795910405';
+const VERSAO_APP = 13;
+import { infoDestaque, detalhesRicos, idsMal } from './anilist.js?v=1795911771';
+import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js?v=1795911771';
+import { perguntar } from './anilist.js?v=1795911771';
+import { abrirCalendario as abrirCalendarioSemanal, abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js?v=1795911771';
 // Séries que estou a ver — versão web (para o iPhone). Fala diretamente com o Supabase, com a tua conta:
 // a lista é a mesma do PC, do telemóvel e da extensão do Brave.
 const SUPABASE = 'https://flqfhxembcecucwqhuqt.supabase.co';
@@ -508,22 +508,6 @@ function abrirFormulario(s) {
       fecharFolha(); carregar();
     } catch (er) { aviso('Não consegui guardar.'); }
   };
-}
-
-function abrirCalendario() {
-  const proximos = series.filter(s => s.proximo_episodio_em && Date.parse(s.proximo_episodio_em) > Date.now() - 3600000 && s.estado !== 'Terminada')
-    .sort((a, b) => Date.parse(a.proximo_episodio_em) - Date.parse(b.proximo_episodio_em));
-  let html = '<h2>Próximos episódios</h2>', dia = '';
-  if (!proximos.length) html += '<p class="suave">Nenhum episódio marcado.</p>';
-  for (const s of proximos) {
-    const d = new Date(s.proximo_episodio_em);
-    let nomeDia = d.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
-    nomeDia = nomeDia.charAt(0).toUpperCase() + nomeDia.slice(1);
-    if (nomeDia !== dia) { dia = nomeDia; html += `<div class="cal-dia">${esc(nomeDia)}</div>`; }
-    html += `<div class="cal-ep" data-id="${s.id}"><span><b>${esc(s.nome)}</b><br><span class="suave">Ep. ${s.proximo_episodio_numero}</span></span><b>${d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</b></div>`;
-  }
-  abrirFolha(html);
-  $('folha').querySelectorAll('.cal-ep').forEach(c => c.onclick = () => abrirDetalhes(+c.dataset.id));
 }
 
 // «Estatísticas» abre as quatro: Estatísticas, Diário, O teu ano e Conquistas (como no Android)

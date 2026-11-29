@@ -1,7 +1,7 @@
 // Descobrir (Para ti, Temporada, Não sei), Amigos, Importar do AniList e Definições — iguais à app Android.
-import { series, esc, supa, aviso, lerSessao, carregar, abrirDetalhes, mudar, abrirLink, corresponde, norm, atualizarApp, VERSAO_APP, token, SUPABASE, ANON } from './app.js?v=1795910405';
-import { abrirPagina, fecharPagina } from './ecras.js?v=1795910405';
-import { perguntar, idsMal } from './anilist.js?v=1795910405';
+import { series, esc, supa, aviso, lerSessao, carregar, abrirDetalhes, mudar, abrirLink, corresponde, norm, atualizarApp, VERSAO_APP, token, SUPABASE, ANON } from './app.js?v=1795911771';
+import { abrirPagina, fecharPagina } from './ecras.js?v=1795911771';
+import { perguntar, idsMal } from './anilist.js?v=1795911771';
 
 const $ = id => document.getElementById(id);
 const corpo = () => $('pagCorpo');
@@ -15,7 +15,14 @@ async function perguntarGuardado(query, vars) {
   for (let t = 0; t < 3; t++) {
     try {
       const d = await perguntar(query, vars);
-      try { localStorage.setItem(k, JSON.stringify({ em: Date.now(), d })); } catch (e) { }
+      try {
+        // limpa as respostas antigas (mais de 6 horas) para não encher o iPhone
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const kk = localStorage.key(i);
+          if (kk && kk.startsWith('al:')) { try { if (Date.now() - JSON.parse(localStorage.getItem(kk)).em > 6 * 36e5) localStorage.removeItem(kk); } catch (e) { localStorage.removeItem(kk); } }
+        }
+        localStorage.setItem(k, JSON.stringify({ em: Date.now(), d }));
+      } catch (e) { }
       return d;
     } catch (e) { await new Promise(r => setTimeout(r, 1500 * (t + 1))); }
   }
