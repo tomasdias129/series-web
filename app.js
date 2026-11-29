@@ -1,8 +1,8 @@
-const VERSAO_APP = 13;
-import { infoDestaque, detalhesRicos, idsMal } from './anilist.js?v=1795911771';
-import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js?v=1795911771';
-import { perguntar } from './anilist.js?v=1795911771';
-import { abrirCalendario as abrirCalendarioSemanal, abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js?v=1795911771';
+const VERSAO_APP = 14;
+import { infoDestaque, detalhesRicos, idsMal } from './anilist.js?v=1795912035';
+import { abrirDescobrir, abrirAmigos, abrirImportar, abrirDefinicoes, aplicarTema } from './mais.js?v=1795912035';
+import { perguntar } from './anilist.js?v=1795912035';
+import { abrirCalendario as abrirCalendarioSemanal, abrirPagina, fecharPagina, abrirEstatisticas, abrirAno, abrirConquistas, abrirDiario } from './ecras.js?v=1795912035';
 // Séries que estou a ver — versão web (para o iPhone). Fala diretamente com o Supabase, com a tua conta:
 // a lista é a mesma do PC, do telemóvel e da extensão do Brave.
 const SUPABASE = 'https://flqfhxembcecucwqhuqt.supabase.co';
@@ -54,7 +54,7 @@ async function supa(caminho, opcoes = {}) {
 }
 
 // ── Estado ─────────────────────────────────────────────────────────
-let series = [], progresso = {}, aba = 'em', pesquisa = '', destaqueInfo = {};
+let series = [], progresso = {}, aba = 'em', pesquisa = '', destaqueInfo = {}, ultimaGrelha = '';
 const ABAS = [
   ['em', 'Em curso', s => s.estado === 'Em curso'],
   ['pv', 'Por ver', s => porVer(s) > 0],
@@ -247,7 +247,16 @@ function desenhar() {
   // destaque: só sem pesquisa, nas abas «Em curso» e «Todas»
   const emCurso = series.filter(s => s.estado === 'Em curso')
     .sort((a, b) => ((aMeio(progressoDe(b)) ? 1 : 0) - (aMeio(progressoDe(a)) ? 1 : 0)) || (porVer(b) - porVer(a)) || a.nome.localeCompare(b.nome));
-  $('destaque').innerHTML = !q && (aba === 'em' || aba === 'todas') ? emCurso.slice(0, 6).map(cartaoDestaque).join('') : '';
+  const destaques = !q && (aba === 'em' || aba === 'todas') ? emCurso.slice(0, 6) : [];
+  const htmlDestaque = destaques.map(cartaoDestaque).join('');
+  if (htmlDestaque !== $('destaque')._html) {
+    const pos = $('destaque').scrollLeft;
+    $('destaque').innerHTML = htmlDestaque; $('destaque')._html = htmlDestaque;
+    $('destaque').scrollLeft = pos;
+  }
+  $('pontos').innerHTML = destaques.length > 1 ? destaques.map((_, i) => `<i data-i="${i}"></i>`).join('') : '';
+  $('pontos').querySelectorAll('i').forEach(p => p.onclick = () => irParaDestaque(+p.dataset.i));
+  marcarDestaque();
   $('destaque').querySelectorAll('[data-ver]').forEach(b => b.onclick = e => { e.stopPropagation(); abrirLink(b.dataset.ver); });
   $('destaque').querySelectorAll('.dest').forEach(d => d.onclick = () => abrirDetalhes(+d.dataset.id));
 
@@ -272,11 +281,45 @@ function desenhar() {
   $('aSeguir').querySelectorAll('[data-tarde]').forEach(b => b.onclick = () => { const s = series.find(x => x.id === +b.dataset.tarde); if (s) { mudar(s, { lembrar_depois_de: new Date(Date.now() + 21 * 864e5).toISOString() }); aviso('Ok, pergunto daqui a 3 semanas'); } });
 
   const lista = series.filter(filtro).filter(s => !q || corresponde(pesquisa, s.nome, s.nome_pesquisa));
-  $('grelha').innerHTML = lista.map(cartao).join('');
+  // os posters entram um a um (como no Android) só quando a lista muda de verdade, não nas atualizações de minuto a minuto
+  const assinatura = aba + '|' + q + '|' + lista.map(s => s.id).join(',');
+  const animar = assinatura !== ultimaGrelha;
+  ultimaGrelha = assinatura;
+  const htmlGrelha = lista.map(cartao).join('');
+  if (animar || htmlGrelha !== $('grelha')._html) {   // igual ao que está: não mexe (não corta a animação de entrada)
+    $('grelha').innerHTML = htmlGrelha; $('grelha')._html = htmlGrelha;
+    if (animar) $('grelha').querySelectorAll('.cartao').forEach((c, i) => { c.classList.add('entra'); c.style.animationDelay = `${Math.min(i, 12) * 35}ms`; });
+  }
   $('grelha').querySelectorAll('.cartao').forEach(c => c.onclick = () => abrirDetalhes(+c.dataset.id));
   $('vazio').hidden = lista.length > 0;
   $('vazio').textContent = q ? 'Nenhuma série com esse nome.' : 'Nada aqui por agora.';
 }
+
+// ── Destaque: passa sozinho de 8 em 8 segundos (pára enquanto mexes), com pontos por baixo ──
+function destaqueAtual() {
+  const d = $('destaque'), cs = d.querySelectorAll('.dest');
+  if (!cs.length) return 0;
+  const passo = cs.length > 1 ? cs[1].offsetLeft - cs[0].offsetLeft : 1;
+  return Math.max(0, Math.min(cs.length - 1, Math.round(d.scrollLeft / passo)));
+}
+function marcarDestaque() {
+  const i = destaqueAtual();
+  $('pontos').querySelectorAll('i').forEach((p, j) => p.classList.toggle('on', j === i));
+  $('destaque').querySelectorAll('.dest').forEach((c, j) => c.classList.toggle('ativo', j === i));
+}
+function irParaDestaque(i) {
+  const d = $('destaque'), cs = d.querySelectorAll('.dest');
+  if (!cs[i]) return;
+  d.scrollTo({ left: cs[i].offsetLeft - cs[0].offsetLeft, behavior: 'smooth' });
+}
+let aMexerDestaque = 0;
+$('destaque').addEventListener('scroll', () => { clearTimeout($('destaque')._t); $('destaque')._t = setTimeout(marcarDestaque, 80); }, { passive: true });
+$('destaque').addEventListener('touchstart', () => { aMexerDestaque = Date.now(); }, { passive: true });
+setInterval(() => {
+  const d = $('destaque'), n = d.querySelectorAll('.dest').length;
+  if (n < 2 || document.hidden || !$('folha').hidden || !$('pagina').hidden || Date.now() - aMexerDestaque < 10000) return;
+  irParaDestaque((destaqueAtual() + 1) % n);
+}, 8000);
 
 function cartaoDestaque(s) {
   const p = progressoDe(s), pv = porVer(s), meio = aMeio(p), link = linkVer(s), plat = nomePlat(s);

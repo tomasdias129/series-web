@@ -288,3 +288,38 @@ body.com-folha { overflow: hidden; }
 .interruptor i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 11px; background: #fff; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 .interruptor input:checked + i { background: var(--verde); }
 .interruptor input:checked + i::after { left: 23px; }
+
+/* ── Animações (como no Android) ── */
+/* destaque: aproximação lenta da imagem no cartão que está à vista, e pontos por baixo */
+.dest .bg { transform-origin: 60% 40%; }
+.dest.ativo .bg { animation: aproximar 16s ease-in-out infinite alternate; }
+.dest.ativo .poster { animation: flutuar 8s ease-in-out infinite alternate; }
+@keyframes aproximar { from { transform: scale(1); } to { transform: scale(1.14) translate(-2%, 1%); } }
+@keyframes flutuar { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+.dest .tx > * { transition: opacity .5s, transform .5s; }
+.dest:not(.ativo) .tx > * { opacity: .55; transform: translateY(6px); }
+.pontos { display: flex; justify-content: center; gap: 6px; margin: -6px 0 14px; min-height: 6px; }
+.pontos i { width: 7px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.35); transition: width .3s, background .3s; }
+.pontos i.on { width: 18px; background: var(--dourado); }
+:root[data-tema=claro] .pontos i { background: rgba(0,0,0,.2); }
+:root[data-tema=claro] .pontos i.on { background: var(--dourado); }
+/* posters: sobem e aparecem um a um */
+.cartao.entra { animation: entrarPoster .42s cubic-bezier(.4,0,.2,1) backwards; }
+@keyframes entrarPoster { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+/* ao tocar, encolhe um bocadinho */
+.cartao, .dest, .seg, .atalho, .cal-cartao, .sug, .grelha-menu button, .par { transition: transform .15s ease; }
+.cartao:active, .seg:active, .atalho:active, .cal-cartao:active, .grelha-menu button:active, .par:active { transform: scale(.96); }
+.dest:active { transform: scale(.985); }
+/* estatísticas: as barras crescem e as colunas dos meses sobem */
+.barra-f i { animation: crescerBarra .9s cubic-bezier(.4,0,.2,1) both; }
+@keyframes crescerBarra { from { width: 0; } }
+.mes i { animation: crescerColuna .9s cubic-bezier(.4,0,.2,1) both; }
+@keyframes crescerColuna { from { height: 0; } }
+.tile, .caixa, .conq, .diario-item { animation: aparecer .45s ease-out backwards; }
+@keyframes aparecer { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.conq:nth-child(2) { animation-delay: .04s; } .conq:nth-child(3) { animation-delay: .08s; } .conq:nth-child(4) { animation-delay: .12s; }
+.conq:nth-child(5) { animation-delay: .16s; } .conq:nth-child(n+6) { animation-delay: .2s; }
+/* a folha e o aviso já tinham animação; o fundo escurece suavemente */
+.fundo-folha:not([hidden]) { animation: escurecer .2s ease-out; }
+@keyframes escurecer { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

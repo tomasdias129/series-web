@@ -1,5 +1,5 @@
 // Ecrãs inteiros (abrem por cima da lista, com «‹» para voltar): os mesmos da app Android.
-import { series, esc, supa, porVer, abrirDetalhes, aviso } from './app.js?v=1795911771';
+import { series, esc, supa, porVer, abrirDetalhes, aviso } from './app.js?v=1795912035';
 
 const $ = id => document.getElementById(id);
 const PT = 'pt-PT';
@@ -16,6 +16,28 @@ export function abrirPagina(titulo, html, depois) {
   document.body.classList.add('com-pagina');
   if (!history.state || !history.state.pagina) history.pushState({ pagina: true }, '');
   if (depois) depois($('pagCorpo'));
+  animarNumeros($('pagCorpo'));
+}
+// os números dos cartões contam do zero até ao valor (como no Android), em 0,9 s
+export function animarNumeros(raiz) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  raiz.querySelectorAll('.tile b, .ano-num').forEach(el => {
+    const no = [...el.childNodes].find(n => n.nodeType === 3 && /\d/.test(n.textContent));
+    if (!no) return;
+    const texto = no.textContent, m = texto.match(/\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?/);
+    if (!m) return;
+    const bruto = m[0], dec = bruto.includes(',') ? bruto.split(',')[1].length : 0;
+    const alvo = parseFloat(bruto.replace(/\./g, '').replace(',', '.'));
+    if (!(alvo > 0)) return;
+    const fmt = v => v.toLocaleString(PT, { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    const antes = texto.slice(0, m.index), depois = texto.slice(m.index + bruto.length), t0 = performance.now();
+    const passo = t => {
+      const p = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - p, 3);
+      no.textContent = antes + fmt(p < 1 ? (dec ? alvo * e : Math.round(alvo * e)) : alvo) + depois;
+      if (p < 1) requestAnimationFrame(passo); else no.textContent = texto;
+    };
+    requestAnimationFrame(passo);
+  });
 }
 export function fecharPagina(daHistoria) {
   if ($('pagina').hidden) return;
